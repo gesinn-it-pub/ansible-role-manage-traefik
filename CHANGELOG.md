@@ -8,8 +8,16 @@ Releases before 2.0.0 are listed on the [GitHub releases page](https://github.co
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-25
+
+Lets you choose the ACME CA. The role is now also tested against a running Traefik, `v2.11` and `v3.8`. No change
+is needed when you update.
+
 ### Added
-- Add `manage_traefik_acme_ca_server` to use another ACME CA than Let's Encrypt production
+- Add `manage_traefik_acme_ca_server` to use another ACME CA, for example the Let's Encrypt staging CA; empty keeps Let's Encrypt production [`07365c7`](https://github.com/gesinn-it-pub/ansible-role-manage-traefik/commit/07365c7)
+
+### Changed
+- Pin `community.docker` in the role's `requirements.yml` to 5.4.0; the role still works with 3.6 or newer [`4bb0e7c`](https://github.com/gesinn-it-pub/ansible-role-manage-traefik/commit/4bb0e7c)
 
 ## [2.0.0] - 2026-10-24
 
@@ -34,5 +42,6 @@ the Breaking Changes before you update; the README has an upgrade table.
 - Remove the Ofelia container of 1.x from the Traefik compose project on the first run [`f685255`](https://github.com/gesinn-it-pub/ansible-role-manage-traefik/commit/f685255)
 - Document usage, variables, handlers and the upgrade from 1.x in the README [`cef7b2c`](https://github.com/gesinn-it-pub/ansible-role-manage-traefik/commit/cef7b2c)
 
-[Unreleased]: https://github.com/gesinn-it-pub/ansible-role-manage-traefik/compare/2.0.0...HEAD
+[Unreleased]: https://github.com/gesinn-it-pub/ansible-role-manage-traefik/compare/2.1.0...HEAD
+[2.1.0]: https://github.com/gesinn-it-pub/ansible-role-manage-traefik/compare/2.0.0...2.1.0
 [2.0.0]: https://github.com/gesinn-it-pub/ansible-role-manage-traefik/compare/1.2.0...2.0.0
