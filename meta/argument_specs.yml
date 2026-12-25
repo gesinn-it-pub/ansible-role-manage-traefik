@@ -23,6 +23,10 @@ argument_specs:
         type: str
         default: myresolver
         description: Name of the ACME certificate resolver.
+      manage_traefik_acme_ca_server:
+        type: str
+        default: ""
+        description: Directory URL of the ACME CA. When empty, Traefik uses Let's Encrypt.
       manage_traefik_log_level:
         type: str
         default: ""
@@ -61,6 +65,10 @@ argument_specs:
         type: str
         default: myresolver
         description: Name of the ACME certificate resolver. Pass the value used for the deployment.
+      manage_traefik_acme_ca_server:
+        type: str
+        default: ""
+        description: Directory URL of the ACME CA. Pass the value used for the deployment.
       manage_traefik_log_level:
         type: str
         default: ""

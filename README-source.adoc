@@ -83,6 +83,10 @@ The variables are validated against `meta/argument_specs.yml`.
 | `myresolver`
 | Name of the ACME certificate resolver, as referenced by the router labels.
 
+| `manage_traefik_acme_ca_server`
+| empty
+| Directory URL of the ACME CA, for example the Let's Encrypt staging CA. Empty: Let's Encrypt production.
+
 | `manage_traefik_log_level`
 | empty
 | `DEBUG`, `INFO`, `WARN`, `ERROR`, `FATAL` or `PANIC`. When set, the access log is written as well.

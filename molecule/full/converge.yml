@@ -14,6 +14,7 @@
         manage_traefik_network: factory
         manage_traefik_acme_email: admin@example.org
         manage_traefik_acme_resolver: letsencrypt
+        manage_traefik_acme_ca_server: https://ca.example.org/directory
         manage_traefik_log_level: INFO
         manage_traefik_dashboard_enabled: true
         manage_traefik_extra_certs_folder: /srv/extra-certs

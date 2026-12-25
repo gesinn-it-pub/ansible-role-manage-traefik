@@ -47,6 +47,7 @@
         that:
           - traefik.certificatesResolvers.letsencrypt.acme.email == 'admin@example.org'
           - traefik.certificatesResolvers.letsencrypt.acme.storage == '/etc/traefik/acme.json'
+          - traefik.certificatesResolvers.letsencrypt.acme.caServer == 'https://ca.example.org/directory'
           - "'myresolver' not in traefik.certificatesResolvers"
 
     - name: Assert acme.json exists and is private

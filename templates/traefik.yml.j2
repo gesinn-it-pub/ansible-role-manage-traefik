@@ -38,6 +38,9 @@ certificatesResolvers:
     acme:
       email: {{ manage_traefik_acme_email }}
       storage: /etc/traefik/acme.json
+{% if manage_traefik_acme_ca_server | length > 0 %}
+      caServer: {{ manage_traefik_acme_ca_server }}
+{% endif %}
       httpChallenge:
         entryPoint: web
 {% endif %}

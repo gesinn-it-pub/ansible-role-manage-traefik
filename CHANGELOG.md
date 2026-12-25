@@ -8,6 +8,9 @@ Releases before 2.0.0 are listed on the [GitHub releases page](https://github.co
 
 ## [Unreleased]
 
+### Added
+- Add `manage_traefik_acme_ca_server` to use another ACME CA than Let's Encrypt production
+
 ## [2.0.0] - 2026-10-24
 
 Moves Ofelia into its own role, prefixes all variables and manages Docker Compose with the compose module. Work through
