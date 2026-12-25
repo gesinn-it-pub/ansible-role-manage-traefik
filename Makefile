@@ -12,6 +12,12 @@ ANSIBLE_DEV_TOOLS_IMAGE_PY313 ?= ghcr.io/ansible/community-ansible-dev-tools:26.
 ANSIBLE_CORE ?=
 # Empty: run every scenario.
 SCENARIO     ?=
+# Traefik image tag of the integration scenario
+TRAEFIK_VERSION ?= v2.11
+DOCKER_CLI_IMAGE ?= docker:29.9.0-cli
+INTEGRATION_IMAGE := $(ROLE_NAME)-integration
+# The role writes here and the host daemon mounts it: the path must be the same inside and outside the container
+INTEGRATION_DIR := /tmp/molecule-traefik-integration
 
 core-pin := $(if $(ANSIBLE_CORE),pip install -q --no-warn-script-location --user ansible-core~=$(ANSIBLE_CORE).0 && export PATH=\$$HOME/.local/bin:\$$PATH &&,)
 # Galaxy answers with transient 500s now and then (and once for hours): retry with a growing pause, and keep the
@@ -24,7 +30,8 @@ retry       = for attempt in 1 2 3 4 5; do $(1) && break; [ \$$attempt -lt 5 ] &
 cache-mount := $(if $(COLLECTIONS_CACHE),-v "$(COLLECTIONS_CACHE):/root/.ansible/collections",)
 cache-dir   := $(if $(COLLECTIONS_CACHE),mkdir -p "$(COLLECTIONS_CACHE)",:)
 galaxy      := if [ -f requirements.yml ]; then $(call retry,ansible-galaxy collection install -r requirements.yml); fi
-mol-args := $(if $(SCENARIO),-s $(SCENARIO),--all)
+# integration needs the Docker daemon and runs through `make integration` only
+scenarios := $(if $(SCENARIO),$(SCENARIO),$(filter-out integration,$(notdir $(patsubst %/molecule.yml,%,$(wildcard molecule/*/molecule.yml)))))
 core-image := $(if $(ANSIBLE_CORE),$(ANSIBLE_DEV_TOOLS_IMAGE_PY313),$(ANSIBLE_DEV_TOOLS_IMAGE))
 
 docker-run := docker run --rm \
@@ -40,7 +47,7 @@ docker-run-rw := docker run --rm \
 	-w /workspace \
 	$(core-image)
 
-.PHONY: lint molecule ci
+.PHONY: lint molecule integration ci
 
 lint:
 	@$(cache-dir)
@@ -52,6 +59,24 @@ molecule:
 		 && $(galaxy) \
 		 && mkdir -p /tmp/roles \
 		 && ln -s /workspace /tmp/roles/$(ROLE_NAME) \
-		 && ANSIBLE_ROLES_PATH=/tmp/roles molecule test $(mol-args)"
+		 && export ANSIBLE_ROLES_PATH=/tmp/roles \
+		 && for scenario in $(scenarios); do molecule test -s \$$scenario || exit 1; done"
+
+integration:
+	@$(cache-dir)
+	docker build -q -t $(INTEGRATION_IMAGE) --build-arg BASE_IMAGE=$(ANSIBLE_DEV_TOOLS_IMAGE) \
+		--build-arg DOCKER_CLI_IMAGE=$(DOCKER_CLI_IMAGE) molecule/integration
+	docker run --rm \
+		--network host \
+		$(cache-mount) \
+		-v /var/run/docker.sock:/var/run/docker.sock \
+		-v "$(INTEGRATION_DIR):$(INTEGRATION_DIR)" \
+		-v "$(CURDIR):/workspace" \
+		-w /workspace \
+		-e TRAEFIK_VERSION=$(TRAEFIK_VERSION) \
+		$(INTEGRATION_IMAGE) bash -c "$(galaxy) \
+		 && mkdir -p /tmp/roles \
+		 && ln -s /workspace /tmp/roles/$(ROLE_NAME) \
+		 && ANSIBLE_ROLES_PATH=/tmp/roles molecule test -s integration"
 
 ci: lint molecule

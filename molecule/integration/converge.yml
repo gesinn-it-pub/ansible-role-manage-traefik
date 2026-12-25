@@ -1,0 +1,7 @@
+---
+- name: Converge
+  hosts: all
+  tasks:
+    - name: Apply role to the running deployment
+      ansible.builtin.include_role:
+        name: ansible-role-manage-traefik

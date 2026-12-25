@@ -149,8 +149,11 @@ the task that starts the service. Consumers can notify the handler or define a h
 [source,shell]
 ----
 make lint       # ansible-lint, production profile
-make molecule   # all scenarios; ANSIBLE_CORE=2.19 runs the floor, SCENARIO=<name> runs one
+make molecule   # all render scenarios; ANSIBLE_CORE=2.19 runs the floor, SCENARIO=<name> runs one
+make integration TRAEFIK_VERSION=v3.8   # real Traefik on the local Docker daemon
 ----
 
-The Molecule scenarios run with `manage_traefik_manage_service: false`: creating the network and starting or
-restarting the service need a Docker daemon and are not covered by the tests.
+The render scenarios run with `manage_traefik_manage_service: false` and only check the written files.
+
+`make integration` deploys the role with a real Traefik, a test backend and https://github.com/letsencrypt/pebble[Pebble]
+as ACME CA. It uses the Docker daemon of the host, needs the host ports 80 and 443 and a free container name `traefik`.

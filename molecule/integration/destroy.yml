@@ -1,0 +1,42 @@
+---
+# Removes what the scenario created on the Docker daemon of the host.
+- name: Destroy
+  hosts: all
+  tasks:
+    - name: Remove the test containers
+      community.docker.docker_container:
+        name: "{{ item }}"
+        state: absent
+      loop: [molecule-backend, molecule-pebble]
+
+    - name: Check for a deployment of the scenario
+      ansible.builtin.stat:
+        path: "{{ install_path }}/docker-compose.yml"
+      register: compose_file
+
+    - name: Remove Traefik
+      community.docker.docker_compose_v2:
+        project_src: "{{ install_path }}"
+        state: absent
+      when: compose_file.stat.exists
+
+    - name: Remove the network
+      community.docker.docker_network:
+        name: "{{ traefik_network }}"
+        state: absent
+
+    # The directory itself is a mount point of the test container
+    - name: Find the files of the scenario
+      ansible.builtin.find:
+        paths: "{{ install_path }}"
+        file_type: any
+        hidden: true
+      register: leftovers
+
+    - name: Remove the files of the scenario
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: absent
+      loop: "{{ leftovers.files }}"
+      loop_control:
+        label: "{{ item.path }}"

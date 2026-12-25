@@ -1,0 +1,98 @@
+---
+# A local ACME CA, a backend with the router labels of the consuming project, and what Traefik needs to reach both.
+- name: Prepare
+  hosts: all
+  tasks:
+    - name: Create the Docker network
+      community.docker.docker_network:
+        name: "{{ traefik_network }}"
+
+    - name: Ensure the installation directory
+      ansible.builtin.file:
+        path: "{{ install_path }}/etc"
+        state: directory
+        mode: "0755"
+
+    - name: Write the Pebble configuration
+      ansible.builtin.copy:
+        dest: "{{ install_path }}/pebble.json"
+        mode: "0644"
+        content: |
+          {"pebble": {"listenAddress": "0.0.0.0:14000", "managementListenAddress": "0.0.0.0:15000",
+           "certificate": "test/certs/localhost/cert.pem", "privateKey": "test/certs/localhost/key.pem",
+           "httpPort": 80, "tlsPort": 443}}
+
+    - name: Start Pebble
+      community.docker.docker_container:
+        name: molecule-pebble
+        image: ghcr.io/letsencrypt/pebble:2.8.0
+        command: -config /config.json
+        volumes:
+          - "{{ install_path }}/pebble.json:/config.json:ro"
+        env:
+          PEBBLE_VA_NOSLEEP: "1"
+          PEBBLE_WFE_NONCEREJECT: "0"
+        published_ports:
+          - 127.0.0.1:15000:15000
+        networks:
+          - name: "{{ traefik_network }}"
+            aliases: [pebble]
+        network_mode: "{{ traefik_network }}"
+
+    - name: Copy the certificate of the Pebble API for Traefik
+      ansible.builtin.command:
+        argv: [docker, cp, "molecule-pebble:/test/certs/pebble.minica.pem", "{{ install_path }}/etc/pebble-ca.pem"]
+      changed_when: true
+
+    # Compose merges this file with the docker-compose.yml of the role. The aliases let Pebble reach Traefik under
+    # the test domains for the HTTP-01 challenge.
+    - name: Write the compose override for the test
+      ansible.builtin.copy:
+        dest: "{{ install_path }}/docker-compose.override.yml"
+        mode: "0644"
+        content: |
+          services:
+            traefik:
+              environment:
+                LEGO_CA_CERTIFICATES: /etc/traefik/pebble-ca.pem
+              networks:
+                default:
+                  aliases: [wiki.test, sub.test]
+
+    - name: Write the backend
+      ansible.builtin.copy:
+        src: backend.py
+        dest: "{{ install_path }}/backend.py"
+        mode: "0644"
+
+- name: Deploy Traefik
+  hosts: all
+  tasks:
+    - name: Apply role
+      ansible.builtin.include_role:
+        name: ansible-role-manage-traefik
+
+# Started after Traefik, so that the certificates are requested from a running proxy.
+- name: Start the backend
+  hosts: all
+  tasks:
+    - name: Start the backend with the labels of the consuming project
+      community.docker.docker_container:
+        name: molecule-backend
+        image: python:3.13-alpine
+        command: python /backend.py
+        volumes:
+          - "{{ install_path }}/backend.py:/backend.py:ro"
+        networks:
+          - name: "{{ traefik_network }}"
+        network_mode: "{{ traefik_network }}"
+        labels:
+          traefik.http.services.backend.loadbalancer.server.port: "80"
+          traefik.http.routers.wiki.rule: Host(`wiki.test`)
+          traefik.http.routers.wiki.tls: "true"
+          traefik.http.routers.wiki.tls.certresolver: myresolver
+          traefik.http.routers.wiki.middlewares: no-contenttype-autodetect@docker
+          traefik.http.routers.sub.rule: Host(`sub.test`) && (PathPrefix(`/qm`) || PathPrefix(`/wiki-qm`))
+          traefik.http.routers.sub.tls: "true"
+          traefik.http.routers.sub.tls.certresolver: myresolver
+          traefik.http.routers.sub.middlewares: no-contenttype-autodetect@docker

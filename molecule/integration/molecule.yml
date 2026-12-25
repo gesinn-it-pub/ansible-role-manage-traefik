@@ -1,0 +1,39 @@
+---
+driver:
+  name: default
+
+platforms:
+  - name: instance
+
+provisioner:
+  name: ansible
+  env:
+    ANSIBLE_ROLES_PATH: /tmp/roles
+  inventory:
+    hosts:
+      all:
+        vars:
+          install_path: /tmp/molecule-traefik-integration
+          traefik_network: molecule-traefik
+          traefik_version: "{{ lookup('ansible.builtin.env', 'TRAEFIK_VERSION') | default('v2.11', true) }}"
+          manage_traefik_version: "{{ traefik_version }}"
+          manage_traefik_installation_path: "{{ install_path }}"
+          manage_traefik_network: "{{ traefik_network }}"
+          manage_traefik_acme_email: admin@example.org
+          manage_traefik_acme_ca_server: https://pebble:14000/dir
+        hosts:
+          instance:
+            ansible_connection: local
+
+verifier:
+  name: ansible
+
+scenario:
+  test_sequence:
+    - destroy
+    - syntax
+    - prepare
+    - converge
+    - idempotence
+    - verify
+    - destroy

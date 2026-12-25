@@ -70,3 +70,27 @@ jobs:
 
       - name: Run molecule
         run: make molecule ANSIBLE_CORE=${{ matrix.ansible_core }}
+
+  integration:
+    name: integration (traefik ${{ matrix.traefik }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # v2.11: what the consuming projects run; v3.8: the line they upgrade to
+        traefik: [v2.11, v3.8]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Cache the Galaxy collections
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ansible-role-collections
+          key: collections-${{ hashFiles('requirements.yml') }}
+
+      - name: Run the integration test
+        run: make integration TRAEFIK_VERSION=${{ matrix.traefik }}

@@ -1,0 +1,18 @@
+---
+# Traefik sees every container of the host, errors about containers that are not part of the test are ignored.
+# Traefik 3 colours its log, the colour codes are removed first.
+- name: Read the Traefik log
+  ansible.builtin.command:
+    argv: [docker, logs, traefik]
+  register: log
+  changed_when: false
+
+- name: Assert that Traefik logged no errors
+  ansible.builtin.assert:
+    that: errors | length == 0
+    fail_msg: "{{ errors }}"
+  vars:
+    errors: >-
+      {{ (log.stdout_lines + log.stderr_lines) | map('regex_replace', '\x1b\[[0-9;]*m', '')
+         | select('search', 'level=(error|fatal)| (ERR|FTL) ')
+         | reject('search', 'container=(?!traefik-|molecule-)') | list }}

@@ -1,0 +1,80 @@
+---
+- name: Verify integration
+  hosts: all
+  vars:
+    curl: [curl, --silent, --show-error, --max-time, "10"]
+    tls: ["--cacert", "{{ install_path }}/pebble-root.pem", "--resolve", "wiki.test:443:127.0.0.1",
+          "--resolve", "sub.test:443:127.0.0.1"]
+  tasks:
+    - name: Fetch the root certificate that Pebble issues from
+      ansible.builtin.command:
+        argv: "{{ curl + ['--insecure', '--output', install_path ~ '/pebble-root.pem',
+                  'https://127.0.0.1:15000/roots/0'] }}"
+      changed_when: true
+
+    - name: Assert that HTTP is redirected to HTTPS
+      ansible.builtin.command:
+        argv: "{{ curl + ['--output', '/dev/null', '--write-out', '%{http_code} %{redirect_url}',
+                  '--resolve', 'wiki.test:80:127.0.0.1', 'http://wiki.test/page'] }}"
+      register: redirect
+      changed_when: false
+      failed_when: redirect.stdout not in ['301 https://wiki.test/page', '308 https://wiki.test/page']
+
+    # Succeeds only with a certificate of the Pebble CA, not with the self-signed default of Traefik
+    - name: Assert that certificates are issued and requests are routed
+      ansible.builtin.command:
+        argv: "{{ curl + tls + ['--include', item.url] }}"
+      loop:
+        - {url: "https://wiki.test/wiki/A%2FB", path: /wiki/A%2FB}
+        - {url: "https://sub.test/qm/Main_Page", path: /qm/Main_Page}
+        - {url: "https://sub.test/wiki-qm/Main_Page", path: /wiki-qm/Main_Page}
+      register: routed
+      changed_when: false
+      retries: 30
+      delay: 2
+      until: routed.rc == 0 and ('<body>' ~ item.path ~ '</body>') in routed.stdout
+
+    - name: Assert that no Content-Type was added to the responses
+      ansible.builtin.assert:
+        that: "'content-type:' not in (item.stdout | lower)"
+      loop: "{{ routed.results }}"
+      loop_control:
+        label: "{{ item.item.url }}"
+
+    # Before the restarts below, a new container starts with an empty log
+    - name: Check the log of the deployment
+      ansible.builtin.include_tasks: tasks/check-log.yml
+
+    # Without the CA, only a certificate from acme.json passes the check after the restart
+    - name: Stop Pebble
+      community.docker.docker_container:
+        name: molecule-pebble
+        state: stopped
+
+    - name: Set the log level
+      ansible.builtin.include_role:
+        name: ansible-role-manage-traefik
+        tasks_from: set-log-level
+      vars:
+        manage_traefik_log_level: DEBUG
+
+    - name: Restart Traefik
+      ansible.builtin.include_role:
+        name: ansible-role-manage-traefik
+        tasks_from: restart
+
+    - name: Assert that Traefik serves the stored certificate after the restart
+      ansible.builtin.command:
+        argv: "{{ curl + tls + ['https://wiki.test/after-restart'] }}"
+      register: restarted
+      changed_when: false
+      retries: 30
+      delay: 2
+      until: restarted.rc == 0 and '/after-restart' in restarted.stdout
+
+    - name: Check the log after the restart
+      ansible.builtin.include_tasks: tasks/check-log.yml
+
+    - name: Assert that the access log was written
+      ansible.builtin.assert:
+        that: "'GET /after-restart' in log.stdout"
