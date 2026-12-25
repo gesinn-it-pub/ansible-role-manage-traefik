@@ -1,0 +1,53 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "enabledManagers": ["github-actions", "ansible-galaxy", "custom.regex"],
+  "semanticCommits": "enabled",
+  "rebaseWhen": "behind-base-branch",
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Tool images of the Makefile",
+      "managerFilePatterns": ["/^Makefile$/"],
+      "matchStrings": ["\\n(?:ANSIBLE_DEV_TOOLS|DOCKER_CLI)_IMAGE[ \\t]*\\?=[ \\t]*(?<depName>[^\\s:]+):(?<currentValue>\\S+)"],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Tool image of the floor leg",
+      "managerFilePatterns": ["/^Makefile$/"],
+      "matchStrings": ["\\nANSIBLE_DEV_TOOLS_IMAGE_PY313[ \\t]*\\?=[ \\t]*(?<packageName>[^\\s:]+):(?<currentValue>\\S+)"],
+      "depNameTemplate": "dev-tools-floor",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Images of the test containers",
+      "managerFilePatterns": ["/^molecule/[^/]+/(prepare|verify)\\.yml$/"],
+      "matchStrings": ["\\n[ \\t]*image:[ \\t]*(?<depName>[^\\s:{\"']+):(?<currentValue>[^\\s{\"']+)"],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Python packages of the integration test image",
+      "managerFilePatterns": ["/^molecule/[^/]+/Dockerfile$/"],
+      "matchStrings": ["pip install [^\\n]*?(?<depName>[a-z0-9_-]+)==(?<currentValue>[0-9.]+)"],
+      "datasourceTemplate": "pypi"
+    },
+    {
+      "customType": "regex",
+      "description": "Newest Traefik line of the integration matrix: the last entry of the list",
+      "managerFilePatterns": ["/^\\.github/workflows/ci\\.yml$/"],
+      "matchStrings": ["\\n[ \\t]*traefik:[ \\t]*\\[(?:[ \\t]*v[0-9.]+[ \\t]*,)*[ \\t]*(?<currentValue>v[0-9.]+)[ \\t]*\\]"],
+      "depNameTemplate": "traefik",
+      "datasourceTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "The floor tool image changes only with the ansible-core floor",
+      "matchDepNames": ["dev-tools-floor"],
+      "enabled": false
+    }
+  ]
+}
